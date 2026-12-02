@@ -2,9 +2,30 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ProgressSink } from "../src/utils/progress.js";
 import { dirSize, scanDir } from "../src/utils/scan.js";
 
 const tempRoots: string[] = [];
+
+function recordingSink() {
+	const log = { items: 0, started: [] as string[], files: 0, bytes: 0, finished: 0 };
+	const sink: ProgressSink = {
+		addItems: (count) => {
+			log.items += count;
+		},
+		startItem: (label) => {
+			log.started.push(label);
+		},
+		addFile: (bytes) => {
+			log.files++;
+			log.bytes += bytes;
+		},
+		finishItem: () => {
+			log.finished++;
+		},
+	};
+	return { log, sink };
+}
 
 function makeTempDir(): string {
 	const root = mkdtempSync(join(tmpdir(), "dustclaw-scan-"));
@@ -40,6 +61,51 @@ describe("dirSize", () => {
 		const withLink = dirSize(root);
 		rmSync(join(root, "nested", "loop"));
 		expect(withLink).toBe(dirSize(root));
+	});
+});
+
+describe("progress reporting", () => {
+	it("dirSize reports every file and the same bytes it returns", () => {
+		const root = makeTempDir();
+		mkdirSync(join(root, "nested"));
+		writeFileSync(join(root, "a.txt"), Buffer.alloc(5000));
+		writeFileSync(join(root, "nested", "b.txt"), Buffer.alloc(6000));
+		const { log, sink } = recordingSink();
+
+		const total = dirSize(root, sink);
+
+		expect(log.files).toBe(2);
+		expect(log.bytes).toBe(total);
+	});
+
+	it("scanDir counts one item per visible top-level entry", () => {
+		const root = makeTempDir();
+		mkdirSync(join(root, "a"));
+		writeFileSync(join(root, "a", "one.txt"), Buffer.alloc(5000));
+		writeFileSync(join(root, "a", "two.txt"), Buffer.alloc(5000));
+		writeFileSync(join(root, "b.txt"), Buffer.alloc(5000));
+		writeFileSync(join(root, ".hidden"), Buffer.alloc(5000));
+		const { log, sink } = recordingSink();
+
+		scanDir(root, { depth: 0, progress: sink });
+
+		expect(log.items).toBe(2);
+		expect(log.finished).toBe(2);
+		expect(log.started.sort()).toEqual(["a", "b.txt"]);
+		expect(log.files).toBe(3);
+	});
+
+	it("scanDir does not count items below the top level", () => {
+		const root = makeTempDir();
+		mkdirSync(join(root, "a", "b", "c"), { recursive: true });
+		writeFileSync(join(root, "a", "b", "c", "deep.txt"), Buffer.alloc(5000));
+		const { log, sink } = recordingSink();
+
+		scanDir(root, { depth: 3, progress: sink });
+
+		expect(log.items).toBe(1);
+		expect(log.finished).toBe(1);
+		expect(log.started).toEqual(["a"]);
 	});
 });
 

@@ -200,6 +200,16 @@ Items marked `safe: false` (for example Docker Desktop, Android Emulators, pnpm 
 }
 ```
 
+### Progress
+
+`overview`, `scan` and `wasteland` show a progress line while they work: a bar, how many top-level items are done, the files and size counted so far, and the item being measured. The bar follows items, not bytes, so inside one huge folder the bar waits while the file count keeps moving.
+
+```text
+  Scanning [█████░░░░░░░░░░░░░░░] 7/27 (25%)  35,396 files  2.0 GB  asiakas
+```
+
+The line is drawn on stderr and only when stderr is a terminal. Piped or redirected output, `--json` and CI runs get nothing extra. The line is cleared before the results are printed.
+
 ## Flags
 
 | Flag | Available on | What it does |
@@ -237,6 +247,11 @@ Defaults ship in `data/config.json`. Dustclaw reads `~/.dustclaw.json` for user 
 | `minCacheSizeMb` | `50` | Smallest `~/Library/Caches` entry listed by `wasteland` (macOS) |
 | `nodeModulesMaxDepth` | `5` | How deep `wasteland --node-modules` searches |
 | `staleThresholdHours` | `24` | `clean` warns when the last scan is older than this |
+| `progressIntervalMs` | `250` | Minimum time between progress line updates |
+| `progressBarWidth` | `20` | Width of the progress bar in characters |
+| `progressFillChar` | `█` | Character for the completed part of the bar |
+| `progressEmptyChar` | `░` | Character for the remaining part of the bar |
+| `progressFallbackColumns` | `80` | Line width used when the terminal width is unknown |
 | `cachesPath` | `Library/Caches` | Cache folder under your home directory, broken down per app (macOS) |
 | `cacheSkipList` | Homebrew, CocoaPods, ... | Caches skipped in the breakdown because a known target already covers them |
 | `opaqueDirectories` | `node_modules`, `.git` | Folders measured as one item instead of being opened |
@@ -294,6 +309,7 @@ src/
     config.ts       # loads and merges config.json with ~/.dustclaw.json
     disk.ts         # disk info via df (macOS, Linux) and statfs (Windows)
     format.ts       # table rendering and size formatting
+    progress.ts     # progress line on stderr for slow scans
     scan.ts         # recursive directory walker and dirSize
     state.ts        # persists last wasteland scan to ~/.dustclaw/last-scan.json
     wasteland.ts    # finds known waste targets and Library/Caches entries
@@ -340,7 +356,6 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Roadmap
 
-- **spinner**: progress indicator during slow scans
 - **watch**: track disk usage over time, spot trends before you run out of space
 - **duplicates**: find duplicate large files by hash
 

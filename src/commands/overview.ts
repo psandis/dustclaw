@@ -3,6 +3,7 @@ import chalk from "chalk";
 import { resolveConfig } from "../utils/config.js";
 import { getDiskInfo, usedRatio } from "../utils/disk.js";
 import { boxTable, colorSize, formatPercent, formatSize } from "../utils/format.js";
+import { withProgress } from "../utils/progress.js";
 import { scanDir } from "../utils/scan.js";
 
 interface OverviewOptions {
@@ -17,7 +18,9 @@ export function overview(opts: OverviewOptions): void {
 	const targetPath = resolve(opts.path);
 
 	const disks = getDiskInfo();
-	const entries = scanDir(targetPath, { depth: overviewDepth });
+	const entries = withProgress("Scanning", (progress) =>
+		scanDir(targetPath, { depth: overviewDepth, progress }),
+	);
 	const topEntries = entries.sort((a, b) => b.size - a.size).slice(0, count);
 
 	if (opts.json) {

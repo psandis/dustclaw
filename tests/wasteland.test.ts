@@ -2,7 +2,28 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { findNodeModules } from "../src/utils/wasteland.js";
+import { resolveTargets } from "../src/utils/config.js";
+import type { ProgressSink } from "../src/utils/progress.js";
+import { findNodeModules, findWaste } from "../src/utils/wasteland.js";
+
+function recordingSink() {
+	const log = { items: 0, started: [] as string[], files: 0, finished: 0 };
+	const sink: ProgressSink = {
+		addItems: (count) => {
+			log.items += count;
+		},
+		startItem: (label) => {
+			log.started.push(label);
+		},
+		addFile: () => {
+			log.files++;
+		},
+		finishItem: () => {
+			log.finished++;
+		},
+	};
+	return { log, sink };
+}
 
 const tempRoots: string[] = [];
 
@@ -39,6 +60,20 @@ describe("findNodeModules", () => {
 		expect(results.every((entry) => entry.name === "node_modules")).toBe(true);
 	});
 
+	it("reports the directories it searches and the files it measures", () => {
+		const root = makeTempDir();
+		const modules = join(root, "app", "node_modules");
+		mkdirSync(modules, { recursive: true });
+		writeFileSync(join(modules, "pkg.js"), Buffer.alloc(5000));
+		const { log, sink } = recordingSink();
+
+		findNodeModules(root, undefined, sink);
+
+		expect(log.started).toContain(root);
+		expect(log.started).toContain(join(root, "app"));
+		expect(log.files).toBe(1);
+	});
+
 	it("respects maximum search depth", () => {
 		const root = makeTempDir();
 		const deepModules = join(root, "a", "b", "c", "d", "e", "f", "node_modules");
@@ -49,5 +84,17 @@ describe("findNodeModules", () => {
 
 		expect(findNodeModules(root, 5)).toHaveLength(0);
 		expect(findNodeModules(root, 6)).toHaveLength(1);
+	});
+});
+
+describe("findWaste progress", () => {
+	it("finishes every item it announces", () => {
+		const { log, sink } = recordingSink();
+
+		findWaste(sink);
+
+		expect(log.items).toBeGreaterThanOrEqual(resolveTargets().length);
+		expect(log.finished).toBe(log.items);
+		expect(log.started).toHaveLength(log.items);
 	});
 });

@@ -248,6 +248,23 @@ describe("cli: wasteland saves the scan", () => {
 	});
 });
 
+describe("cli: progress output", () => {
+	it("writes nothing to stderr when not attached to a terminal", () => {
+		const root = makeTempDir();
+		writeFileSync(join(root, "file.txt"), Buffer.alloc(5000));
+
+		const scanResult = run(["scan", root, "-d", "0"]);
+		expect(scanResult.code, scanResult.stderr).toBe(0);
+		expect(scanResult.stderr).toBe("");
+
+		const home = makeTempDir();
+		const wastelandResult = run(["wasteland", "--json"], { home });
+		expect(wastelandResult.code, wastelandResult.stderr).toBe(0);
+		expect(wastelandResult.stderr).toBe("");
+		expect(() => JSON.parse(wastelandResult.stdout)).not.toThrow();
+	});
+});
+
 describe("cli: overview path", () => {
 	it("accepts the path as a positional argument", () => {
 		const root = makeTempDir();

@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync, type Stats, statSync } from "node:fs";
 import { join } from "node:path";
 import { resolveConfig } from "./config.js";
+import type { ProgressSink } from "./progress.js";
 
 export interface ScanEntry {
 	path: string;
@@ -14,12 +15,15 @@ export interface ScanOptions {
 	olderThan?: Date;
 	filesOnly?: boolean;
 	dirsOnly?: boolean;
+	progress?: ProgressSink;
 }
 
 export function scanDir(root: string, opts: ScanOptions = {}, currentDepth = 0): ScanEntry[] {
 	const { scanDepth, blockSize, opaqueDirectories } = resolveConfig();
+	const { progress } = opts;
 	const maxDepth = opts.depth ?? scanDepth;
 	const opaqueSet = new Set(opaqueDirectories);
+	const isRoot = currentDepth === 0;
 	const entries: ScanEntry[] = [];
 
 	let items: string[];
@@ -29,63 +33,61 @@ export function scanDir(root: string, opts: ScanOptions = {}, currentDepth = 0):
 		return entries;
 	}
 
-	for (const name of items) {
-		if (name.startsWith(".") && currentDepth === 0) continue;
+	if (isRoot) {
+		items = items.filter((name) => !name.startsWith("."));
+		progress?.addItems(items.length);
+	}
 
+	const isOldEnough = (mtime: Date): boolean => !opts.olderThan || mtime < opts.olderThan;
+
+	const visit = (name: string): void => {
 		const fullPath = join(root, name);
 		let stat: Stats;
 		try {
 			stat = statSync(fullPath);
 		} catch {
-			continue;
+			return;
 		}
 
 		if (stat.isDirectory()) {
-			if (opaqueSet.has(name)) {
-				const size = dirSize(fullPath);
-				if (!opts.filesOnly) {
-					if (!opts.olderThan || stat.mtime < opts.olderThan) {
-						entries.push({ path: fullPath, size, isDirectory: true, mtime: stat.mtime });
-					}
-				}
-				continue;
+			if (!opaqueSet.has(name) && currentDepth < maxDepth) {
+				for (const child of scanDir(fullPath, opts, currentDepth + 1)) entries.push(child);
+				return;
 			}
-
-			if (currentDepth < maxDepth) {
-				const childEntries = scanDir(fullPath, opts, currentDepth + 1);
-				entries.push(...childEntries);
-			} else {
-				const size = dirSize(fullPath);
-				if (!opts.filesOnly) {
-					if (!opts.olderThan || stat.mtime < opts.olderThan) {
-						entries.push({ path: fullPath, size, isDirectory: true, mtime: stat.mtime });
-					}
-				}
+			if (!opts.filesOnly && isOldEnough(stat.mtime)) {
+				entries.push({
+					path: fullPath,
+					size: dirSize(fullPath, progress),
+					isDirectory: true,
+					mtime: stat.mtime,
+				});
 			}
-		} else if (stat.isFile()) {
-			if (!opts.dirsOnly) {
-				if (!opts.olderThan || stat.mtime < opts.olderThan) {
-					entries.push({
-						path: fullPath,
-						size: stat.blocks * blockSize,
-						isDirectory: false,
-						mtime: stat.mtime,
-					});
-				}
-			}
+			return;
 		}
+
+		if (!stat.isFile()) return;
+		const size = stat.blocks * blockSize;
+		progress?.addFile(size);
+		if (opts.dirsOnly || !isOldEnough(stat.mtime)) return;
+		entries.push({ path: fullPath, size, isDirectory: false, mtime: stat.mtime });
+	};
+
+	for (const name of items) {
+		if (isRoot) progress?.startItem(name);
+		visit(name);
+		if (isRoot) progress?.finishItem();
 	}
 
 	return entries;
 }
 
-export function dirSize(dirPath: string): number {
-	return sumDir(dirPath, resolveConfig().blockSize);
+export function dirSize(dirPath: string, progress?: ProgressSink): number {
+	return sumDir(dirPath, resolveConfig().blockSize, progress);
 }
 
 // lstat, not stat: symlinks are not followed, matching du. Following them
 // double-counts linked data and loops forever on a link to a parent folder.
-function sumDir(dirPath: string, blockSize: number): number {
+function sumDir(dirPath: string, blockSize: number, progress?: ProgressSink): number {
 	let total = 0;
 	let items: string[];
 	try {
@@ -98,9 +100,11 @@ function sumDir(dirPath: string, blockSize: number): number {
 		try {
 			const stat = lstatSync(fullPath);
 			if (stat.isFile()) {
-				total += stat.blocks * blockSize;
+				const size = stat.blocks * blockSize;
+				total += size;
+				progress?.addFile(size);
 			} else if (stat.isDirectory()) {
-				total += sumDir(fullPath, blockSize);
+				total += sumDir(fullPath, blockSize, progress);
 			}
 		} catch {}
 	}

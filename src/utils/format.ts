@@ -8,6 +8,10 @@ export function formatSize(bytes: number): string {
 	return `${(bytes / 1024 ** 4).toFixed(1)} TB`;
 }
 
+export function formatCount(count: number): string {
+	return count.toLocaleString("en-US");
+}
+
 export function colorSize(bytes: number): string {
 	const text = formatSize(bytes);
 	if (bytes >= 1024 ** 3) return chalk.red(text);

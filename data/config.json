@@ -8,6 +8,11 @@
 	"overviewTopCount": 10,
 	"scanTopCount": 20,
 	"blockSize": 512,
+	"progressIntervalMs": 250,
+	"progressBarWidth": 20,
+	"progressFillChar": "█",
+	"progressEmptyChar": "░",
+	"progressFallbackColumns": 80,
 	"cachesPath": "Library/Caches",
 	"cacheSkipList": [
 		"Homebrew",

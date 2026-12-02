@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-02
+
+### Added
+
+- Progress line for `overview`, `scan` and `wasteland`: a bar with item count and percentage, files and size counted so far, and the item being measured. It is drawn on stderr only when stderr is a terminal, so `--json` and piped output are unchanged. Tunable with the `progressIntervalMs`, `progressBarWidth`, `progressFillChar`, `progressEmptyChar` and `progressFallbackColumns` config keys.
+
+### Changed
+
+- `scan` no longer measures the size of folders that a `--files-only` or `--older-than` filter would drop anyway.
+
+### Fixed
+
+- `scan` could fail with a stack overflow on folders with very many entries, because results were spread into `push` as one argument list.
+
 ## [0.4.1] - 2026-10-11
 
 ### Added
@@ -91,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release with `overview`, `scan` and `wasteland` commands.
 
+[0.4.2]: https://github.com/psandis/dustclaw/compare/505f76b...main
 [0.4.1]: https://github.com/psandis/dustclaw/compare/efba29c...main
 [0.4.0]: https://github.com/psandis/dustclaw/compare/1413b94...efba29c
 [0.3.0]: https://github.com/psandis/dustclaw/compare/v0.1.2...1413b94

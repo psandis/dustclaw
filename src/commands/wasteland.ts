@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
 import { boxTable, colorSize, formatSize } from "../utils/format.js";
+import { withProgress } from "../utils/progress.js";
 import { saveLastScan } from "../utils/state.js";
 import { findNodeModules, findWaste } from "../utils/wasteland.js";
 
@@ -10,12 +11,14 @@ interface WastelandOptions {
 }
 
 export async function wasteland(opts: WastelandOptions): Promise<void> {
-	const waste = findWaste();
+	const waste = withProgress("Scanning", (progress) => findWaste(progress));
 
 	let nmEntries: ReturnType<typeof findNodeModules> = [];
 	if (opts.nodeModules) {
 		const searchPath = resolve(opts.nodeModules);
-		nmEntries = findNodeModules(searchPath);
+		nmEntries = withProgress("Searching node_modules", (progress) =>
+			findNodeModules(searchPath, undefined, progress),
+		);
 	}
 
 	const allEntries = [...waste, ...nmEntries];

@@ -31,6 +31,11 @@ export interface DustclawConfig {
 	overviewTopCount: number;
 	scanTopCount: number;
 	blockSize: number;
+	progressIntervalMs: number;
+	progressBarWidth: number;
+	progressFillChar: string;
+	progressEmptyChar: string;
+	progressFallbackColumns: number;
 	cachesPath: string;
 	cacheSkipList: string[];
 	opaqueDirectories: string[];
@@ -46,6 +51,11 @@ interface RawConfig {
 	overviewTopCount: number;
 	scanTopCount: number;
 	blockSize: number;
+	progressIntervalMs: number;
+	progressBarWidth: number;
+	progressFillChar: string;
+	progressEmptyChar: string;
+	progressFallbackColumns: number;
 	cachesPath: string;
 	cacheSkipList: string[];
 	opaqueDirectories: string[];
@@ -68,6 +78,11 @@ interface UserConfig {
 	overviewTopCount?: number;
 	scanTopCount?: number;
 	blockSize?: number;
+	progressIntervalMs?: number;
+	progressBarWidth?: number;
+	progressFillChar?: string;
+	progressEmptyChar?: string;
+	progressFallbackColumns?: number;
 	cachesPath?: string;
 	cacheSkipList?: string[];
 	opaqueDirectories?: string[];
@@ -125,6 +140,11 @@ function buildConfig(): DustclawConfig {
 		overviewTopCount: user.overviewTopCount ?? defaults.overviewTopCount,
 		scanTopCount: user.scanTopCount ?? defaults.scanTopCount,
 		blockSize: user.blockSize ?? defaults.blockSize,
+		progressIntervalMs: user.progressIntervalMs ?? defaults.progressIntervalMs,
+		progressBarWidth: user.progressBarWidth ?? defaults.progressBarWidth,
+		progressFillChar: user.progressFillChar ?? defaults.progressFillChar,
+		progressEmptyChar: user.progressEmptyChar ?? defaults.progressEmptyChar,
+		progressFallbackColumns: user.progressFallbackColumns ?? defaults.progressFallbackColumns,
 		cachesPath: user.cachesPath ?? defaults.cachesPath,
 		cacheSkipList: user.cacheSkipList ?? defaults.cacheSkipList,
 		opaqueDirectories: user.opaqueDirectories ?? defaults.opaqueDirectories,

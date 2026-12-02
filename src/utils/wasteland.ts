@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { resolveCacheNames, resolveConfig, resolveTargets } from "./config.js";
+import type { ProgressSink } from "./progress.js";
 import { dirSize } from "./scan.js";
 
 export interface WasteEntry {
@@ -18,15 +19,34 @@ function friendlyName(dirName: string, cacheNames: Record<string, string>): stri
 	return cacheNames[dirName] ?? dirName;
 }
 
-export function findCaches(): WasteEntry[] {
-	const { minCacheSize, cachesPath, cacheSkipList } = resolveConfig();
+function cacheEntry(
+	cachesDir: string,
+	name: string,
+	progress?: ProgressSink,
+): WasteEntry | undefined {
+	const { minCacheSize } = resolveConfig();
+	const fullPath = join(cachesDir, name);
+	try {
+		if (!statSync(fullPath).isDirectory()) return undefined;
+	} catch {
+		return undefined;
+	}
+	const size = dirSize(fullPath, progress);
+	if (size < minCacheSize) return undefined;
+	return {
+		name: `Cache: ${friendlyName(name, resolveCacheNames())}`,
+		path: fullPath,
+		size,
+		description: `${name} application cache`,
+		safe: true,
+	};
+}
+
+export function findCaches(progress?: ProgressSink): WasteEntry[] {
+	const { cachesPath, cacheSkipList } = resolveConfig();
 	const cachesDir = join(home, cachesPath);
 	if (!existsSync(cachesDir)) return [];
 
-	const skip = new Set(cacheSkipList);
-	const cacheNames = resolveCacheNames();
-
-	const results: WasteEntry[] = [];
 	let items: string[];
 	try {
 		items = readdirSync(cachesDir);
@@ -34,37 +54,29 @@ export function findCaches(): WasteEntry[] {
 		return [];
 	}
 
-	for (const name of items) {
-		if (skip.has(name)) continue;
-		const fullPath = join(cachesDir, name);
-		try {
-			const stat = statSync(fullPath);
-			if (!stat.isDirectory()) continue;
-		} catch {
-			continue;
-		}
-		const size = dirSize(fullPath);
-		if (size >= minCacheSize) {
-			results.push({
-				name: `Cache: ${friendlyName(name, cacheNames)}`,
-				path: fullPath,
-				size,
-				description: `${name} application cache`,
-				safe: true,
-			});
-		}
+	const skip = new Set(cacheSkipList);
+	const candidates = items.filter((name) => !skip.has(name));
+	progress?.addItems(candidates.length);
+
+	const results: WasteEntry[] = [];
+	for (const name of candidates) {
+		progress?.startItem(name);
+		const entry = cacheEntry(cachesDir, name, progress);
+		if (entry) results.push(entry);
+		progress?.finishItem();
 	}
 
 	return results.sort((a, b) => b.size - a.size);
 }
 
-export function findWaste(): WasteEntry[] {
+export function findWaste(progress?: ProgressSink): WasteEntry[] {
 	const targets = resolveTargets();
 	const results: WasteEntry[] = [];
+	progress?.addItems(targets.length);
 
 	for (const target of targets) {
-		if (!existsSync(target.path)) continue;
-		const size = dirSize(target.path);
+		progress?.startItem(target.name);
+		const size = existsSync(target.path) ? dirSize(target.path, progress) : 0;
 		if (size > 0) {
 			results.push({
 				name: target.name,
@@ -74,17 +86,29 @@ export function findWaste(): WasteEntry[] {
 				safe: target.safe,
 			});
 		}
+		progress?.finishItem();
 	}
 
-	results.push(...findCaches());
+	results.push(...findCaches(progress));
 
 	return results.sort((a, b) => b.size - a.size);
 }
 
-export function findNodeModules(root: string, maxDepth?: number): WasteEntry[] {
+export function findNodeModules(
+	root: string,
+	maxDepth?: number,
+	progress?: ProgressSink,
+): WasteEntry[] {
 	const { nodeModulesMaxDepth, opaqueDirectories } = resolveConfig();
 	const results: WasteEntry[] = [];
-	searchNodeModules(root, results, 0, maxDepth ?? nodeModulesMaxDepth, new Set(opaqueDirectories));
+	searchNodeModules(
+		root,
+		results,
+		0,
+		maxDepth ?? nodeModulesMaxDepth,
+		new Set(opaqueDirectories),
+		progress,
+	);
 	return results.sort((a, b) => b.size - a.size);
 }
 
@@ -94,6 +118,7 @@ function searchNodeModules(
 	depth: number,
 	maxDepth: number,
 	opaqueSet: Set<string>,
+	progress?: ProgressSink,
 ): void {
 	if (depth > maxDepth) return;
 
@@ -103,13 +128,14 @@ function searchNodeModules(
 	} catch {
 		return;
 	}
+	progress?.startItem(dir);
 
 	for (const name of items) {
 		if (name.startsWith(".")) continue;
 		const fullPath = join(dir, name);
 
 		if (name === "node_modules") {
-			const size = dirSize(fullPath);
+			const size = dirSize(fullPath, progress);
 			if (size > 0) {
 				results.push({
 					name: "node_modules",
@@ -127,7 +153,7 @@ function searchNodeModules(
 		try {
 			const stat = statSync(fullPath);
 			if (stat.isDirectory()) {
-				searchNodeModules(fullPath, results, depth + 1, maxDepth, opaqueSet);
+				searchNodeModules(fullPath, results, depth + 1, maxDepth, opaqueSet, progress);
 			}
 		} catch {}
 	}

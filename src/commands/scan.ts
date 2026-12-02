@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
 import { boxTable, colorSize } from "../utils/format.js";
+import { withProgress } from "../utils/progress.js";
 import { type ScanOptions, scanDir } from "../utils/scan.js";
 
 interface ScanCommandOptions {
@@ -23,7 +24,9 @@ export function scan(path: string | undefined, opts: ScanCommandOptions): void {
 		olderThan: opts.olderThan,
 	};
 
-	const entries = scanDir(targetPath, scanOpts);
+	const entries = withProgress("Scanning", (progress) =>
+		scanDir(targetPath, { ...scanOpts, progress }),
+	);
 	const sorted = entries.sort((a, b) => b.size - a.size).slice(0, count);
 
 	if (opts.json) {
