@@ -105,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release with `overview`, `scan` and `wasteland` commands.
 
-[0.4.2]: https://github.com/psandis/dustclaw/compare/505f76b...main
+[0.4.2]: https://github.com/psandis/dustclaw/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/psandis/dustclaw/compare/efba29c...main
 [0.4.0]: https://github.com/psandis/dustclaw/compare/1413b94...efba29c
 [0.3.0]: https://github.com/psandis/dustclaw/compare/v0.1.2...1413b94
