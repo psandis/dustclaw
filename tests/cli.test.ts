@@ -248,6 +248,37 @@ describe("cli: wasteland saves the scan", () => {
 	});
 });
 
+describe("cli: shared blocks", () => {
+	it("lists a shared target but leaves it out of the totals", () => {
+		const home = makeTempDir();
+		makeFakeCache(home, "plain");
+		makeFakeCache(home, "clones");
+		writeFileSync(
+			join(home, ".dustclaw.json"),
+			JSON.stringify({
+				targets: [
+					{ name: "Plain", path: "~/plain", safe: true },
+					{ name: "Clones", path: "~/clones", safe: true, sharedBlocks: true },
+				],
+			}),
+		);
+
+		const json = run(["wasteland", "--json"], { home });
+		expect(json.code, json.stderr).toBe(0);
+		const report = JSON.parse(json.stdout) as {
+			total: number;
+			items: { name: string; size: number; sharedBlocks: boolean }[];
+		};
+		const plain = report.items.find((i) => i.name === "Plain");
+		expect(report.items.find((i) => i.name === "Clones")?.sharedBlocks).toBe(true);
+		expect(report.total).toBe(plain?.size);
+
+		const dryRun = run(["clean"], { home });
+		expect(dryRun.code, dryRun.stderr).toBe(0);
+		expect(dryRun.stdout).toContain("Shares disk blocks");
+	});
+});
+
 describe("cli: progress output", () => {
 	it("writes nothing to stderr when not attached to a terminal", () => {
 		const root = makeTempDir();

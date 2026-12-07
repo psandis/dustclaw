@@ -1,8 +1,15 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
 import { resolveConfig } from "../utils/config.js";
-import { getDiskInfo, usedRatio } from "../utils/disk.js";
-import { boxTable, colorSize, formatPercent, formatSize } from "../utils/format.js";
+import { exceedsVolume, getDiskInfo, usedRatio, volumeUsed } from "../utils/disk.js";
+import {
+	boxTable,
+	colorSize,
+	formatPercent,
+	formatSize,
+	SHARED_NOTE,
+	sizeCell,
+} from "../utils/format.js";
 import { withProgress } from "../utils/progress.js";
 import { scanDir } from "../utils/scan.js";
 
@@ -23,6 +30,8 @@ export function overview(opts: OverviewOptions): void {
 	);
 	const topEntries = entries.sort((a, b) => b.size - a.size).slice(0, count);
 
+	const used = volumeUsed(targetPath);
+
 	if (opts.json) {
 		console.log(
 			JSON.stringify(
@@ -37,6 +46,7 @@ export function overview(opts: OverviewOptions): void {
 						path: e.path,
 						size: e.size,
 						type: e.isDirectory ? "directory" : "file",
+						sharedBlocks: exceedsVolume(e.size, used),
 					})),
 				},
 				null,
@@ -61,10 +71,13 @@ export function overview(opts: OverviewOptions): void {
 
 	const itemRows = topEntries.map((e, i) => [
 		String(i + 1),
-		colorSize(e.size),
+		sizeCell(e.size, exceedsVolume(e.size, used)),
 		e.isDirectory ? "dir" : "file",
 		e.path,
 	]);
 	console.log(boxTable(["#", "Size", "Type", "Path"], itemRows));
+	if (topEntries.some((e) => exceedsVolume(e.size, used))) {
+		console.log(chalk.yellow(`\n  ${SHARED_NOTE}`));
+	}
 	console.log();
 }

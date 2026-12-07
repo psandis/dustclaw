@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,7 @@ export interface TargetDef {
 	description: string;
 	platform: Platform | "all";
 	safe: boolean;
+	sharedBlocks?: boolean;
 }
 
 export interface DustclawConfig {
@@ -66,6 +67,7 @@ interface UserTarget {
 	path: string;
 	description?: string;
 	safe: boolean;
+	sharedBlocks?: boolean;
 }
 
 interface UserConfig {
@@ -91,6 +93,7 @@ interface UserConfig {
 }
 
 const USER_CONFIG_PATH = join(homedir(), ".dustclaw.json");
+const TMP_PREFIX = "{tmp}/";
 
 // Bundled defaults live in <package root>/data. This file runs from either
 // src/utils (dev, tests) or dist/utils (build), both two levels below the root.
@@ -166,9 +169,10 @@ export function resolveCacheNames(): Record<string, string> {
 }
 
 // join, not string replace, so Windows paths get backslashes throughout.
-function expandHome(path: string): string {
+function expandPath(path: string): string {
 	if (path === "~") return homedir();
 	if (path.startsWith("~/") || path.startsWith("~\\")) return join(homedir(), path.slice(2));
+	if (path.startsWith(TMP_PREFIX)) return join(tmpdir(), path.slice(TMP_PREFIX.length));
 	return path;
 }
 
@@ -181,7 +185,7 @@ export function resolveTargets(): TargetDef[] {
 
 	const overrides = user.overrides ?? {};
 	const merged = base.map((t) => {
-		const expanded = { ...t, path: expandHome(t.path) };
+		const expanded = { ...t, path: expandPath(t.path) };
 		return overrides[t.name] !== undefined
 			? { ...expanded, safe: overrides[t.name].safe }
 			: expanded;
@@ -189,10 +193,11 @@ export function resolveTargets(): TargetDef[] {
 
 	const custom: TargetDef[] = (user.targets ?? []).map((t) => ({
 		name: t.name,
-		path: expandHome(t.path),
+		path: expandPath(t.path),
 		description: t.description ?? "",
 		platform: "all" as const,
 		safe: t.safe,
+		sharedBlocks: t.sharedBlocks,
 	}));
 
 	return [...merged, ...custom];

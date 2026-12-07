@@ -63,6 +63,19 @@ function getWindowsDiskInfo(): DiskInfo[] {
 	return disks;
 }
 
+export function volumeUsed(path: string): number | undefined {
+	try {
+		const fs = statfsSync(path);
+		return (fs.blocks - fs.bfree) * fs.bsize;
+	} catch {
+		return undefined;
+	}
+}
+
+export function exceedsVolume(size: number, used: number | undefined): boolean {
+	return used !== undefined && size > used;
+}
+
 // Same as df's Capacity column. Dividing by total is wrong on APFS, where every
 // volume reports the whole shared container as its total.
 export function usedRatio(disk: DiskInfo): number {

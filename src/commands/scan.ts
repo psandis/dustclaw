@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
-import { boxTable, colorSize } from "../utils/format.js";
+import { exceedsVolume, volumeUsed } from "../utils/disk.js";
+import { boxTable, SHARED_NOTE, sizeCell } from "../utils/format.js";
 import { withProgress } from "../utils/progress.js";
 import { type ScanOptions, scanDir } from "../utils/scan.js";
 
@@ -29,6 +30,8 @@ export function scan(path: string | undefined, opts: ScanCommandOptions): void {
 	);
 	const sorted = entries.sort((a, b) => b.size - a.size).slice(0, count);
 
+	const used = volumeUsed(targetPath);
+
 	if (opts.json) {
 		console.log(
 			JSON.stringify(
@@ -37,6 +40,7 @@ export function scan(path: string | undefined, opts: ScanCommandOptions): void {
 					size: e.size,
 					type: e.isDirectory ? "directory" : "file",
 					modified: e.mtime.toISOString(),
+					sharedBlocks: exceedsVolume(e.size, used),
 				})),
 				null,
 				2,
@@ -54,10 +58,13 @@ export function scan(path: string | undefined, opts: ScanCommandOptions): void {
 
 	const rows = sorted.map((e, i) => [
 		String(i + 1),
-		colorSize(e.size),
+		sizeCell(e.size, exceedsVolume(e.size, used)),
 		e.isDirectory ? "dir" : "file",
 		e.path,
 	]);
 	console.log(boxTable(["#", "Size", "Type", "Path"], rows));
+	if (sorted.some((e) => exceedsVolume(e.size, used))) {
+		console.log(chalk.yellow(`\n  ${SHARED_NOTE}`));
+	}
 	console.log();
 }

@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { currentPlatform, resolveConfig, resolveTargets } from "../src/utils/config.js";
-import { getDiskInfo, usedRatio } from "../src/utils/disk.js";
+import { exceedsVolume, getDiskInfo, usedRatio, volumeUsed } from "../src/utils/disk.js";
 import { boxTable, formatSize } from "../src/utils/format.js";
 import { parseAge } from "../src/utils/scan.js";
+import { reclaimableSize } from "../src/utils/wasteland.js";
 
 describe("test isolation", () => {
 	it("runs with HOME pointed at a temporary folder", () => {
@@ -74,7 +75,7 @@ describe("platform targets", () => {
 		) as { targets: Record<string, unknown>[] };
 		for (const t of targets) {
 			expect(typeof t.name, JSON.stringify(t)).toBe("string");
-			expect(String(t.path).startsWith("~/"), JSON.stringify(t)).toBe(true);
+			expect(/^(~|\{tmp\})\//.test(String(t.path)), JSON.stringify(t)).toBe(true);
 			expect(["mac", "linux", "windows", "all"], JSON.stringify(t)).toContain(t.platform);
 			expect(typeof t.safe, JSON.stringify(t)).toBe("boolean");
 		}
@@ -91,6 +92,41 @@ describe("getDiskInfo", () => {
 			expect(d.available).toBeGreaterThanOrEqual(0);
 			expect(d.used + d.available).toBeLessThanOrEqual(d.total);
 		}
+	});
+});
+
+describe("shared blocks", () => {
+	it("flags only sizes larger than everything used on the volume", () => {
+		const used = volumeUsed(tmpdir());
+		expect(used).toBeGreaterThan(0);
+		expect(exceedsVolume((used ?? 0) + 1, used)).toBe(true);
+		expect(exceedsVolume(used ?? 0, used)).toBe(false);
+		expect(exceedsVolume(1, undefined)).toBe(false);
+	});
+
+	it("returns undefined for a path that does not exist", () => {
+		expect(volumeUsed(join(tmpdir(), "no-such-folder"))).toBeUndefined();
+	});
+
+	it("leaves shared entries out of the reclaimable size", () => {
+		const base = { name: "a", path: "/a", description: "", safe: true };
+		expect(
+			reclaimableSize([
+				{ ...base, size: 10 },
+				{ ...base, size: 1000, sharedBlocks: true },
+			]),
+		).toBe(10);
+	});
+
+	it("resolves the Chrome clone target next to the user temp folder", () => {
+		const target = resolveTargets().find((t) => t.name === "Chrome Code Sign Clones");
+		if (currentPlatform() !== "mac") {
+			expect(target).toBeUndefined();
+			return;
+		}
+		expect(target?.path).toBe(join(tmpdir(), "../X/com.google.Chrome.code_sign_clone"));
+		expect(target?.safe).toBe(false);
+		expect(target?.sharedBlocks).toBe(true);
 	});
 });
 

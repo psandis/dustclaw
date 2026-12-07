@@ -1,9 +1,9 @@
 import { rmSync } from "node:fs";
 import { createInterface } from "node:readline";
 import chalk from "chalk";
-import { boxTable, colorSize, formatSize } from "../utils/format.js";
+import { boxTable, colorSize, formatSize, SHARED_NOTE, sizeCell } from "../utils/format.js";
 import { loadLastScan, scanAgePath, staleThresholdMs, writeScanState } from "../utils/state.js";
-import type { WasteEntry } from "../utils/wasteland.js";
+import { reclaimableSize, type WasteEntry } from "../utils/wasteland.js";
 
 interface CleanOptions {
 	force?: boolean;
@@ -64,12 +64,12 @@ export async function clean(opts: CleanOptions): Promise<void> {
 	}
 
 	if (safe.length > 0) {
-		const safeTotal = safe.reduce((sum, e) => sum + e.size, 0);
+		const safeTotal = reclaimableSize(safe);
 		console.log(chalk.bold("\n  Safe to clean:\n"));
 		console.log(
 			boxTable(
 				["Name", "Size", "Path"],
-				safe.map((e) => [e.name, colorSize(e.size), e.path]),
+				safe.map((e) => [e.name, sizeCell(e.size, e.sharedBlocks), e.path]),
 			),
 		);
 		console.log(chalk.bold(`\n  Total: ${colorSize(safeTotal)}\n`));
@@ -82,11 +82,15 @@ export async function clean(opts: CleanOptions): Promise<void> {
 		console.log(
 			boxTable(
 				["Name", "Size", "Path"],
-				unsafe.map((e) => [e.name, colorSize(e.size), e.path]),
+				unsafe.map((e) => [e.name, sizeCell(e.size, e.sharedBlocks), e.path]),
 			),
 		);
 		console.log(chalk.gray("\n  These contain user data and must be cleaned manually.\n"));
 		console.log(chalk.gray("  To include them, set safe: true in ~/.dustclaw.json overrides.\n"));
+	}
+
+	if ([...safe, ...unsafe].some((e) => e.sharedBlocks)) {
+		console.log(chalk.yellow(`  ${SHARED_NOTE}\n`));
 	}
 
 	if (safe.length === 0) return;
@@ -117,7 +121,7 @@ export async function clean(opts: CleanOptions): Promise<void> {
 				continue;
 			}
 			deleted.add(entry.path);
-			freed += entry.size;
+			freed += reclaimableSize([entry]);
 			console.log(chalk.green(`  Deleted: ${entry.path}`));
 		}
 	} finally {

@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
-import { boxTable, colorSize, formatSize } from "../utils/format.js";
+import { boxTable, colorSize, formatSize, SHARED_NOTE, sizeCell } from "../utils/format.js";
 import { withProgress } from "../utils/progress.js";
 import { saveLastScan } from "../utils/state.js";
-import { findNodeModules, findWaste } from "../utils/wasteland.js";
+import { findNodeModules, findWaste, reclaimableSize } from "../utils/wasteland.js";
 
 interface WastelandOptions {
 	nodeModules?: string;
@@ -22,7 +22,7 @@ export async function wasteland(opts: WastelandOptions): Promise<void> {
 	}
 
 	const allEntries = [...waste, ...nmEntries];
-	const totalSize = allEntries.reduce((sum, e) => sum + e.size, 0);
+	const totalSize = reclaimableSize(allEntries);
 
 	// Always saved, even for --json or an empty result, so clean never acts on an older scan.
 	saveLastScan(allEntries);
@@ -37,6 +37,7 @@ export async function wasteland(opts: WastelandOptions): Promise<void> {
 						path: e.path,
 						size: e.size,
 						description: e.description,
+						sharedBlocks: e.sharedBlocks ?? false,
 					})),
 				},
 				null,
@@ -55,8 +56,11 @@ export async function wasteland(opts: WastelandOptions): Promise<void> {
 
 	if (waste.length > 0) {
 		console.log(chalk.bold("  Known space wasters:\n"));
-		const rows = waste.map((e) => [e.name, colorSize(e.size), e.path]);
+		const rows = waste.map((e) => [e.name, sizeCell(e.size, e.sharedBlocks), e.path]);
 		console.log(boxTable(["Name", "Size", "Path"], rows));
+		if (waste.some((e) => e.sharedBlocks)) {
+			console.log(chalk.yellow(`\n  ${SHARED_NOTE} Not counted in the total.`));
+		}
 	}
 
 	if (nmEntries.length > 0) {

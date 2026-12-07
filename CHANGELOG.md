@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-07
+
+### Added
+
+- `wasteland` finds Chrome code sign clones in the user temp folder (macOS). They are never auto-deleted.
+- Sizes that share disk blocks are marked with `*` and left out of totals. `scan` and `overview` mark any size larger than everything used on the volume.
+- Targets accept `sharedBlocks`, and target paths can start with `{tmp}/`.
+
+### Changed
+
+- Dependencies updated: commander 15.1, Vitest 5.1, Biome 2.6, @types/node 26.6.11.
+
+### Security
+
+- Updated Vite, which Vitest uses, to 8.4.1. `pnpm audit` now reports no known vulnerabilities. Only development tools were affected, not the published package.
+
 ## [0.4.2] - 2026-12-02
 
 ### Added
@@ -105,6 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release with `overview`, `scan` and `wasteland` commands.
 
+[0.4.3]: https://github.com/psandis/dustclaw/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/psandis/dustclaw/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/psandis/dustclaw/compare/efba29c...main
 [0.4.0]: https://github.com/psandis/dustclaw/compare/1413b94...efba29c

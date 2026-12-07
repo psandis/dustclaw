@@ -163,6 +163,7 @@ Scans known locations where dev tools and macOS pile up gigabytes:
 - Playwright, Cypress, Puppeteer browsers
 - Terraform, Helm plugin caches
 - Ollama and Hugging Face model caches
+- Chrome code sign clones in the user temp folder (macOS)
 - Every application cache in `~/Library/Caches`, broken down individually
 - Trash and system logs
 
@@ -175,6 +176,12 @@ dustclaw wasteland --json                       # JSON output, the scan is still
 ```
 
 Every run saves its result for `clean`, including `--json` runs and runs that find nothing.
+
+### Shared disk blocks
+
+APFS clones and hard links let many files use the same blocks, but each one is measured at full size. A folder can then look bigger than the disk. Dustclaw marks such sizes with `*`: deleting them frees far less than shown.
+
+`wasteland` marks known cases, such as Chrome code sign clones, and leaves them out of the total. `scan` and `overview` mark any size larger than everything used on the volume. Clones that stay below that limit are not detected.
 
 ### Clean
 
@@ -287,6 +294,8 @@ Dustclaw writes two things to your home directory:
 | `~/.dustclaw.json` | Your config overrides (optional, you create this) |
 
 Nothing else is written. To reset state, delete `~/.dustclaw/last-scan.json`.
+
+Target paths can also start with `{tmp}/`, the user temp folder. Set `"sharedBlocks": true` on a target whose files share disk blocks.
 
 `~` is your home folder: `/Users/<you>` on macOS, `/home/<you>` on Linux and `C:\Users\<you>` on Windows. Paths in `~/.dustclaw.json` can start with `~/` or `~\`.
 

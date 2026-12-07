@@ -11,6 +11,11 @@ export interface WasteEntry {
 	size: number;
 	description: string;
 	safe: boolean;
+	sharedBlocks?: boolean;
+}
+
+export function reclaimableSize(entries: WasteEntry[]): number {
+	return entries.reduce((sum, e) => sum + (e.sharedBlocks ? 0 : e.size), 0);
 }
 
 const home = homedir();
@@ -84,6 +89,7 @@ export function findWaste(progress?: ProgressSink): WasteEntry[] {
 				size,
 				description: target.description,
 				safe: target.safe,
+				sharedBlocks: target.sharedBlocks,
 			});
 		}
 		progress?.finishItem();

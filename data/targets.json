@@ -1,6 +1,14 @@
 {
 	"targets": [
 		{
+			"name": "Chrome Code Sign Clones",
+			"path": "{tmp}/../X/com.google.Chrome.code_sign_clone",
+			"description": "Copies of Chrome.app made by Chrome, quit Chrome before deleting",
+			"platform": "mac",
+			"safe": false,
+			"sharedBlocks": true
+		},
+		{
 			"name": "Xcode DerivedData",
 			"path": "~/Library/Developer/Xcode/DerivedData",
 			"description": "Xcode build artifacts, fully regenerated on next build",

@@ -19,6 +19,13 @@ export function colorSize(bytes: number): string {
 	return chalk.green(text);
 }
 
+export const SHARED_NOTE =
+	"* Shares disk blocks (clones or hard links). Deleting frees far less than shown.";
+
+export function sizeCell(bytes: number, shared?: boolean): string {
+	return shared ? `${colorSize(bytes)} *` : colorSize(bytes);
+}
+
 export function formatPercent(ratio: number): string {
 	const pct = ratio * 100;
 	const text = `${pct.toFixed(1)}%`;
